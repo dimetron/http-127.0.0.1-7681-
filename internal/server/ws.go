@@ -117,8 +117,15 @@ func writeOutput(ctx context.Context, conn *websocket.Conn, sess *session.Sessio
 		}
 		cursor = chunk.Next
 
+		data := chunk.Data
+		if len(chunk.Restore) > 0 {
+			// One frame, so the client sees the modes and the output they
+			// apply to together.
+			data = append(chunk.Restore, data...)
+		}
+
 		wctx, cancel := context.WithTimeout(ctx, wsWriteTimeout)
-		err = conn.Write(wctx, websocket.MessageBinary, chunk.Data)
+		err = conn.Write(wctx, websocket.MessageBinary, data)
 		cancel()
 		if err != nil {
 			return websocket.StatusGoingAway, ""

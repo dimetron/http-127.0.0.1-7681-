@@ -44,6 +44,10 @@ type Chunk struct {
 	// Dropped reports that output between the requested cursor and Data was
 	// discarded because it had fallen out of the replay buffer.
 	Dropped bool
+	// Restore is set along with Dropped when the discarded output left the
+	// terminal in non-default modes (mouse reporting, alternate screen, …).
+	// Written to a reset terminal ahead of Data, it re-establishes them.
+	Restore []byte
 }
 
 // Session is one running shell plus the replay buffer of its output.
@@ -56,6 +60,7 @@ type Session struct {
 	mu       sync.Mutex
 	buf      []byte        // most recent output, at most replayLimit bytes
 	offset   int64         // stream position of buf[0]
+	trimmed  modeTracker   // terminal modes as of offset
 	notify   chan struct{} // closed and replaced whenever output state changes
 	finished bool          // the shell's output has ended
 
@@ -123,6 +128,7 @@ func (s *Session) append(p []byte) {
 	if over := len(s.buf) - s.replayLimit; over > 0 {
 		// Copy down rather than re-slice, so the backing array cannot grow
 		// without bound behind a sliding window.
+		s.trimmed.feed(s.buf[:over])
 		n := copy(s.buf, s.buf[over:])
 		s.buf = s.buf[:n]
 		s.offset += int64(over)
@@ -144,13 +150,15 @@ func (s *Session) Output(ctx context.Context, cursor int64) (Chunk, error) {
 	for {
 		s.mu.Lock()
 		var dropped bool
+		var restore []byte
 		if cursor < s.offset {
 			cursor, dropped = s.offset, true
+			restore = s.trimmed.restore()
 		}
 		if end := s.offset + int64(len(s.buf)); cursor < end {
 			data := append([]byte(nil), s.buf[cursor-s.offset:]...)
 			s.mu.Unlock()
-			return Chunk{Data: data, Next: end, Dropped: dropped}, nil
+			return Chunk{Data: data, Next: end, Dropped: dropped, Restore: restore}, nil
 		}
 		if s.finished {
 			s.mu.Unlock()

@@ -143,4 +143,6 @@ reporting only in prereleases.
 - No output flow control: a program that prints faster than the browser can
   render will grow the tab's memory until it stops.
 - Replay is the last `--replay-bytes` of raw output, so after a long absence
-  the top of the replayed scrollback can start mid-line.
+  the top of the replayed scrollback can start mid-line. Terminal modes set by
+  output that has since been trimmed (mouse reporting, alternate screen,
+  bracketed paste) are tracked and restored ahead of the replay.

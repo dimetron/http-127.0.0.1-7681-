@@ -95,6 +95,11 @@ let ended = false;        // the shell exited or was taken over: do not reconnec
 let reconnectDelay = RECONNECT_MIN;
 let reconnectTimer = null;
 let lastSize = '';
+// Replaying a resumed session re-runs the terminal queries in it (device
+// attributes, colours, …). The program was answered the first time round;
+// answering again would type the replies into whatever is running now.
+let replayPending = false; // the next binary frame is the replay
+let replaying = false;     // xterm.js is still parsing it
 
 const isOpen = () => ws !== null && ws.readyState === WebSocket.OPEN;
 
@@ -125,6 +130,12 @@ function connect() {
   sock.onmessage = ev => {
     if (sock !== ws) return;
     if (ev.data instanceof ArrayBuffer) {
+      if (replayPending) {
+        replayPending = false;
+        replaying = true;
+        term.write(new Uint8Array(ev.data), () => { replaying = false; });
+        return;
+      }
       term.write(new Uint8Array(ev.data));
       return;
     }
@@ -136,6 +147,8 @@ function connect() {
         // so start from a clean screen rather than stacking a second copy.
         rememberSession(msg.id);
         term.reset();
+        replayPending = Boolean(msg.resumed);
+        replaying = false;
         setStatus('connected', msg.resumed ? 'connected (resumed)' : 'connected');
         fit.fit();
         sendSize(true);
@@ -204,6 +217,7 @@ function newSession() {
 // Input.
 // ---------------------------------------------------------------------------
 term.onData(data => {
+  if (replaying) return;
   if (isOpen()) { ws.send(encoder.encode(data)); return; }
   if (ended && data === '\r') newSession();
 });
@@ -211,7 +225,7 @@ term.onData(data => {
 // onBinary carries bytes that are not valid UTF-8 text, e.g. legacy X10 mouse
 // reports past column 95. Each char code is one byte.
 term.onBinary(data => {
-  if (isOpen()) ws.send(Uint8Array.from(data, c => c.charCodeAt(0)));
+  if (!replaying && isOpen()) ws.send(Uint8Array.from(data, c => c.charCodeAt(0)));
 });
 
 newSessionBtn.addEventListener('click', () => { newSession(); term.focus(); });

@@ -107,6 +107,38 @@ func TestOutputDropsBeyondReplayLimit(t *testing.T) {
 	}
 }
 
+func TestOutputRestoresModesTrimmedFromReplay(t *testing.T) {
+	h := newHarness(t, session.Options{IdleTTL: time.Minute, ReplayBytes: 8})
+	s, sh := h.open(t)
+
+	// A full-screen program turns mouse reporting on once, then repaints
+	// until that start-up output has left the buffer.
+	sh.Emit("\x1b[?1000h\x1b[?1006h")
+	sh.Emit("0123456789")
+	readUntil(t, s, 16, "89") // wait until both writes are buffered
+
+	chunk, err := s.Output(t.Context(), 0)
+	if err != nil {
+		t.Fatalf("Output: %v", err)
+	}
+	if got, want := string(chunk.Restore), "\x1b[?1000h\x1b[?1006h"; got != want {
+		t.Errorf("Restore = %q, want %q", got, want)
+	}
+	if got, want := string(chunk.Data), "23456789"; got != want {
+		t.Errorf("Data = %q, want %q", got, want)
+	}
+
+	// A client that is keeping up has seen the modes already.
+	sh.Emit("ab")
+	chunk, err = s.Output(t.Context(), chunk.Next)
+	if err != nil {
+		t.Fatalf("Output: %v", err)
+	}
+	if chunk.Dropped || chunk.Restore != nil {
+		t.Errorf("Dropped = %v, Restore = %q for a caught-up cursor", chunk.Dropped, chunk.Restore)
+	}
+}
+
 func TestOutputEOFAfterExitDeliversFinalOutput(t *testing.T) {
 	h := newHarness(t, session.Options{IdleTTL: time.Minute})
 	s, sh := h.open(t)
