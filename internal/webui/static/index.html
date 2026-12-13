@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>webterm</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="terminal" aria-label="Terminal"></main>
+  <footer id="statusbar">
+    <span id="status" data-state="connecting" role="status" aria-live="polite">connecting…</span>
+    <span id="size" aria-label="Terminal size"></span>
+    <button id="new-session" type="button" title="End this session and start a new shell">New session</button>
+  </footer>
+  <noscript>webterm needs JavaScript to render the terminal.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

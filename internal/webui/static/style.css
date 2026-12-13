@@ -1,0 +1,87 @@
+:root {
+  --bg: #16181d;
+  --bar-bg: #1e2128;
+  --bar-fg: #9aa3b2;
+  --bar-border: #2b2f38;
+  --ok: #7ee787;
+  --warn: #e3b341;
+  --err: #ff7b72;
+  --accent: #79c0ff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #fbfbfc;
+    --bar-bg: #f0f1f4;
+    --bar-fg: #5a6372;
+    --bar-border: #d9dce3;
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --err: #cf222e;
+    --accent: #0969da;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  /* dvh tracks the visible viewport, so a mobile keyboard does not cover the prompt. */
+  height: 100dvh;
+  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#terminal {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 0 0 8px;
+}
+
+#statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px max(10px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  color: var(--bar-fg);
+  background: var(--bar-bg);
+  border-top: 1px solid var(--bar-border);
+  user-select: none;
+}
+
+#status { display: inline-flex; align-items: center; gap: 6px; }
+
+#status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+#status[data-state="connected"]::before { background: var(--ok); }
+#status[data-state="ended"]::before,
+#status[data-state="error"]::before { background: var(--err); }
+
+#size { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+#new-session {
+  font: inherit;
+  color: var(--bar-fg);
+  background: transparent;
+  border: 1px solid var(--bar-border);
+  border-radius: 4px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+#new-session:hover { color: var(--accent); border-color: var(--accent); }
+#new-session:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+noscript { position: fixed; inset: 0; display: grid; place-items: center; color: var(--bar-fg); }
